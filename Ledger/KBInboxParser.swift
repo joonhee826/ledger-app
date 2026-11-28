@@ -16,7 +16,7 @@ struct InboxTx {
 struct KBInboxParser {
     // 확장 구분자(#/ /#)를 써서 Swift 5 모드에서도 정규식 리터럴이 동작함
     private let dateHeader = #/(?<m>\d{1,2})\.(?<d>\d{1,2})\s*[월화수목금토일]/#
-    private let anchor     = #/^(?<kind>출금|입금)\s*(?<amount>[\d,]+)원\s*(?<time>\d{1,2}:\d{2})?/#
+    private let anchor     = #/(?<kind>출금|입금)\s*(?<amount>[\d,]+)원\s*(?<time>\d{1,2}:\d{2})?/#
     private let timeOnly   = #/^(?<h>\d{1,2}):(?<mi>\d{2})$/#
     private let account    = #/\*+(?<last>\d{3,4})/#
     private let balance    = #/잔액\s*(?<b>[\d,]+)/#
