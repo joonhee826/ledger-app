@@ -2,6 +2,9 @@ import SwiftUI
 import SwiftData
 import PhotosUI
 
+/// 어떤 코드 버전이 폰에 깔려 있는지 눈으로 확인하기 위한 표시 (기능을 바꿀 때마다 같이 바꿈)
+private let codeTag = "features-v2"
+
 struct ImportView: View {
     @Environment(\.modelContext) private var ctx
     @State private var picks: [PhotosPickerItem] = []
@@ -31,6 +34,11 @@ struct ImportView: View {
 
                 if isWorking { ProgressView("읽는 중…") }
                 if let message { Text(message).foregroundStyle(.orange) }
+
+                Spacer().frame(height: 24)
+                Text(versionText)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
             .padding()
             .navigationTitle("가져오기")
@@ -42,6 +50,12 @@ struct ImportView: View {
                 ReviewView(batches: batches)
             }
         }
+    }
+
+    private var versionText: String {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        return "v\(v) · 빌드 \(b) · 코드 \(codeTag)"
     }
 
     @MainActor
