@@ -7,7 +7,7 @@ struct LedgerApp: App {
 
     init() {
         do {
-            container = try ModelContainer(for: LedgerEntry.self, CategoryRule.self, CategoryItem.self)
+            container = try ModelContainer(for: LedgerEntry.self, CategoryRule.self, CategoryItem.self, DeletedKey.self)
         } catch {
             // 모델을 바꾼 뒤 열리지 않으면 앱을 지우고 다시 설치해야 해요 (개발 중에만)
             fatalError("DB를 열지 못했어요: \(error)")

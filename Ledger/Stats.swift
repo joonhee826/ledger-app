@@ -25,36 +25,57 @@ struct MonthStats {
     var uncategorizedTotal = 0
 }
 
-/// includedNonExpense: "지출 아님" 카테고리 중 지출로 셀 것 (예: ATM출금, 카드대금)
+// MARK: - 지출/수입 판정 (통계와 카테고리 상세 화면이 같은 기준을 쓰도록 공용)
+
+func kindLookup(_ categories: [CategoryItem]) -> [String: CategoryKind] {
+    Dictionary(categories.map { ($0.name, $0.kind) }, uniquingKeysWith: { a, _ in a })
+}
+
+/// included: "지출 아님" 카테고리 중 지출로 셀 것 (예: ATM출금, 카드대금)
+func isSpending(_ e: LedgerEntry, kinds: [String: CategoryKind], included: Set<String>) -> Bool {
+    guard e.isWithdrawal else { return false }
+    guard let name = e.category else { return true }       // 미분류는 일단 지출 (경고 표시)
+    if included.contains(name) { return true }
+    return (kinds[name] ?? .expense) == .expense
+}
+
+func isIncome(_ e: LedgerEntry, kinds: [String: CategoryKind]) -> Bool {
+    guard !e.isWithdrawal else { return false }
+    guard let name = e.category else { return true }
+    return (kinds[name] ?? .income) != .nonExpense         // 이체, 저축·투자 입금은 수입 아님
+}
+
+/// 해당 월에 통계에서 "지출"로 세는 거래들
+func spendingEntries(_ entries: [LedgerEntry], categories: [CategoryItem],
+                     month: Date, included: Set<String>) -> [LedgerEntry] {
+    let cal = Calendar.current
+    let kinds = kindLookup(categories)
+    return entries.filter {
+        isSpending($0, kinds: kinds, included: included)
+            && cal.isDate($0.date, equalTo: month, toGranularity: .month)
+    }
+}
+
+// MARK: - 월 통계
+
 func computeStats(_ entries: [LedgerEntry], categories: [CategoryItem],
                   month: Date, includedNonExpense: Set<String>) -> MonthStats {
     let cal = Calendar.current
     let prev = cal.date(byAdding: .month, value: -1, to: month) ?? month
-    let kindByName = Dictionary(categories.map { ($0.name, $0.kind) },
-                                uniquingKeysWith: { a, _ in a })
+    let kinds = kindLookup(categories)
 
-    func inMonth(_ e: LedgerEntry, _ m: Date) -> Bool {
-        cal.isDate(e.date, equalTo: m, toGranularity: .month)
-    }
-    func isSpending(_ e: LedgerEntry) -> Bool {
-        guard e.isWithdrawal else { return false }
-        guard let name = e.category else { return true }       // 미분류는 일단 지출 (경고 표시)
-        if includedNonExpense.contains(name) { return true }
-        return (kindByName[name] ?? .expense) == .expense
-    }
-    func isIncome(_ e: LedgerEntry) -> Bool {
-        guard !e.isWithdrawal else { return false }
-        guard let name = e.category else { return true }
-        return (kindByName[name] ?? .income) != .nonExpense    // 이체, 저축·투자 입금은 수입 아님
-    }
     func sum(_ list: [LedgerEntry]) -> Int { list.reduce(0) { $0 + $1.amount } }
 
-    let spent = entries.filter { isSpending($0) && inMonth($0, month) }
+    let spent = spendingEntries(entries, categories: categories,
+                                month: month, included: includedNonExpense)
 
     var s = MonthStats()
     s.totalSpent = sum(spent)
-    s.totalIncome = sum(entries.filter { isIncome($0) && inMonth($0, month) })
-    s.previousSpent = sum(entries.filter { isSpending($0) && inMonth($0, prev) })
+    s.totalIncome = sum(entries.filter {
+        isIncome($0, kinds: kinds) && cal.isDate($0.date, equalTo: month, toGranularity: .month)
+    })
+    s.previousSpent = sum(spendingEntries(entries, categories: categories,
+                                          month: prev, included: includedNonExpense))
     s.biggest = spent.max { $0.amount < $1.amount }
 
     let uncategorized = spent.filter { $0.category == nil }

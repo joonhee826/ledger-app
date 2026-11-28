@@ -15,6 +15,8 @@ final class LedgerEntry {
     var category: String?
     var categoryStatus: String     // "none" / "suggested" / "confirmed"
     var needsReview: Bool
+    var originalAmount: Int? = nil     // 금액을 조정했다면 원래 금액 (nil이면 조정 안 함)
+    var adjustNote: String? = nil      // 조정 내역 (예: "÷4 −3,000")
 
     init(dedupeKey: String, isWithdrawal: Bool, amount: Int, memo: String, date: Date,
          account: String, balance: Int?, category: String?, categoryStatus: String,
@@ -30,6 +32,24 @@ final class LedgerEntry {
         self.categoryStatus = categoryStatus
         self.needsReview = needsReview
     }
+}
+
+// MARK: - 삭제한 거래 기록 (같은 스크린샷을 다시 가져와도 되살아나지 않게)
+
+@Model
+final class DeletedKey {
+    var key: String
+
+    init(key: String) {
+        self.key = key
+    }
+}
+
+/// 거래를 지우면서 "지웠다"는 기록도 남김
+func deleteEntry(_ e: LedgerEntry, ctx: ModelContext) {
+    ctx.insert(DeletedKey(key: e.dedupeKey))
+    ctx.delete(e)
+    try? ctx.save()
 }
 
 // MARK: - 분류 규칙 ("이 적요는 앞으로도 이 카테고리")

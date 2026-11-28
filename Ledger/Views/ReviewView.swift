@@ -110,7 +110,7 @@ struct DraftRow: View {
                         .font(.caption)
                 }
                 if entry.isDuplicate {
-                    Label("이미 저장된 거래", systemImage: "checkmark.circle").font(.caption)
+                    Label("이미 저장했거나 삭제한 거래", systemImage: "checkmark.circle").font(.caption)
                 }
                 if entry.needsReview {
                     Label("잔액이 안 맞아. 숫자 확인!", systemImage: "exclamationmark.triangle")

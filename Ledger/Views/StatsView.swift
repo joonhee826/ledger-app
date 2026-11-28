@@ -41,13 +41,18 @@ struct StatsView: View {
                         .frame(height: 220)
 
                         ForEach(s.byCategory) { c in
-                            HStack {
-                                Text(c.category)
-                                Spacer()
-                                Text("\(c.total.formatted())원")
-                                Text(c.ratio.formatted(.percent.precision(.fractionLength(0))))
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 44, alignment: .trailing)
+                            NavigationLink {
+                                CategoryDetailView(categoryName: c.category, month: month,
+                                                   included: included)
+                            } label: {
+                                HStack {
+                                    Text(c.category)
+                                    Spacer()
+                                    Text("\(c.total.formatted())원")
+                                    Text(c.ratio.formatted(.percent.precision(.fractionLength(0))))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 44, alignment: .trailing)
+                                }
                             }
                         }
                     }

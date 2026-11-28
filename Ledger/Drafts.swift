@@ -42,6 +42,7 @@ func buildBatches(from items: [PhotosPickerItem], ctx: ModelContext) async -> [D
         .sorted { $0.sortOrder < $1.sortOrder }
         .map(\.name)
 
+    let deleted = Set(((try? ctx.fetch(FetchDescriptor<DeletedKey>())) ?? []).map(\.key))
     var seen = Set<String>()          // 겹쳐 찍은 스크린샷 사이의 중복 방지
     var result: [DraftBatch] = []
 
@@ -68,7 +69,7 @@ func buildBatches(from items: [PhotosPickerItem], ctx: ModelContext) async -> [D
             let key = d.originalKey
             let inDB = (try? ctx.fetchCount(FetchDescriptor<LedgerEntry>(
                 predicate: #Predicate { $0.dedupeKey == key }))) ?? 0
-            d.isDuplicate = inDB > 0 || seen.contains(key)
+            d.isDuplicate = inDB > 0 || seen.contains(key) || deleted.contains(key)
             d.include = !d.isDuplicate
             seen.insert(key)
 
