@@ -96,12 +96,14 @@ struct ReviewView: View {
                 if inDB > 0 { continue }
                 seen.insert(key)
 
-                ctx.insert(LedgerEntry(
+                let saved = LedgerEntry(
                     dedupeKey: key, isWithdrawal: e.isWithdrawal, amount: e.amount,
                     memo: e.memo, date: e.date, account: e.account, balance: e.balance,
                     category: e.category,
                     categoryStatus: e.remember ? "confirmed" : e.categoryStatus,
-                    needsReview: false))                      // 사용자가 확인했으니 해제
+                    needsReview: false)                       // 사용자가 확인했으니 해제
+                saved.subscriptionName = e.subscriptionName
+                ctx.insert(saved)
 
                 if e.remember, let cat = e.category, !e.memo.isEmpty {
                     upsertRule(keyword: e.memo, category: cat, ctx: ctx)
@@ -147,6 +149,11 @@ struct DraftRow: View {
                 }
                 if entry.isDuplicate {
                     Label("이미 저장했거나 삭제한 거래", systemImage: "checkmark.circle").font(.caption)
+                }
+                if let n = entry.subscriptionName {
+                    Label("정기구독 · \(n)", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.caption)
+                        .foregroundStyle(Theme.accent)
                 }
                 if entry.dateGuessed {
                     Label("날짜 줄을 못 읽어서 오늘로 넣었어. 확인!", systemImage: "exclamationmark.triangle")

@@ -17,6 +17,7 @@ final class LedgerEntry {
     var needsReview: Bool
     var originalAmount: Int? = nil     // 금액을 조정했다면 원래 금액 (nil이면 조정 안 함)
     var adjustNote: String? = nil      // 조정 내역 (예: "÷4 −3,000")
+    var subscriptionName: String? = nil   // 정기구독으로 인식된 거래면 구독 이름
 
     init(dedupeKey: String, isWithdrawal: Bool, amount: Int, memo: String, date: Date,
          account: String, balance: Int?, category: String?, categoryStatus: String,
@@ -31,6 +32,85 @@ final class LedgerEntry {
         self.category = category
         self.categoryStatus = categoryStatus
         self.needsReview = needsReview
+    }
+}
+
+// MARK: - 정기구독
+
+enum SubCycle: String, CaseIterable, Identifiable {
+    case monthly = "매월", yearly = "매년"
+    var id: String { rawValue }
+}
+
+@Model
+final class Subscription {
+    var uuid: String = UUID().uuidString
+    var name: String
+    var amount: Int
+    var cycleRaw: String               // "매월" / "매년"
+    var day: Int                       // 결제일 (1~31)
+    var month: Int                     // 매년일 때 결제 월 (1~12)
+    var categoryName: String?
+    var keyword: String                // 적요에 이 글자가 있으면 이 구독으로 인식 (선택)
+    var isActive: Bool
+    var notifyBefore: Bool
+
+    var cycle: SubCycle { SubCycle(rawValue: cycleRaw) ?? .monthly }
+
+    init(name: String, amount: Int, cycle: SubCycle, day: Int, month: Int,
+         categoryName: String?, keyword: String, isActive: Bool, notifyBefore: Bool) {
+        self.name = name
+        self.amount = amount
+        self.cycleRaw = cycle.rawValue
+        self.day = day
+        self.month = month
+        self.categoryName = categoryName
+        self.keyword = keyword
+        self.isActive = isActive
+        self.notifyBefore = notifyBefore
+    }
+
+    /// 1년치로 환산한 금액
+    var annualAmount: Int { cycle == .monthly ? amount * 12 : amount }
+
+    /// ref(오늘 포함) 이후의 결제 예정일을 count개. 그 달에 해당 날짜가 없으면 말일로 계산.
+    func dueDates(from ref: Date, count: Int) -> [Date] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: ref)
+        var result: [Date] = []
+        var step = 0
+        while result.count < count && step < 40 {
+            let base: Date?
+            switch cycle {
+            case .monthly: base = cal.date(byAdding: .month, value: step, to: today)
+            case .yearly:  base = cal.date(byAdding: .year, value: step, to: today)
+            }
+            step += 1
+            guard let b = base else { continue }
+            var comps = cal.dateComponents([.year, .month], from: b)
+            if cycle == .yearly { comps.month = month }
+            comps.day = 1
+            guard let first = cal.date(from: comps),
+                  let days = cal.range(of: .day, in: .month, for: first)?.count else { continue }
+            comps.day = min(day, days)
+            if let due = cal.date(from: comps), due >= today { result.append(due) }
+        }
+        return result
+    }
+
+    var nextDue: Date? { dueDates(from: Date(), count: 1).first }
+
+    /// 가져온 거래가 이 구독의 결제인지: 적요 키워드가 맞거나, 금액이 같고 결제 예정일 ±3일 안
+    func matches(memo: String, amount txAmount: Int, date: Date) -> Bool {
+        guard isActive else { return false }
+        if !keyword.isEmpty, memo.contains(keyword) { return true }
+        guard txAmount == amount else { return false }
+        let cal = Calendar.current
+        let day0 = cal.startOfDay(for: date)
+        let from = cal.date(byAdding: .day, value: -4, to: day0) ?? day0
+        return dueDates(from: from, count: 3).contains {
+            abs(cal.dateComponents([.day], from: $0, to: day0).day ?? 99) <= 3
+        }
     }
 }
 

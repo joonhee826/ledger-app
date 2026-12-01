@@ -20,6 +20,7 @@ struct DraftEntry: Identifiable {
     var fromRule = false
     var remember = false              // "앞으로도 이 카테고리"
     var dateGuessed = false           // 날짜 줄을 못 읽어서 추정한 날짜
+    var subscriptionName: String?     // 정기구독으로 인식된 경우 구독 이름
 }
 
 struct DraftBatch: Identifiable {
@@ -60,6 +61,7 @@ func buildBatches(from items: [PhotosPickerItem], ctx: ModelContext,
         known.insert(contentKey(date: e.date, amount: e.originalAmount ?? e.amount, balance: e.balance))
     }
     let deleted = Set(((try? ctx.fetch(FetchDescriptor<DeletedKey>())) ?? []).map(\.key))
+    let subs = (try? ctx.fetch(FetchDescriptor<Subscription>())) ?? []
 
     var seen = Set<String>()          // 겹쳐 찍은 스크린샷 사이의 중복 방지
     var result: [DraftBatch] = []
@@ -91,6 +93,16 @@ func buildBatches(from items: [PhotosPickerItem], ctx: ModelContext,
             d.isDuplicate = known.contains(key) || seen.contains(key) || deleted.contains(key)
             d.include = !d.isDuplicate
             seen.insert(key)
+
+            // 정기구독으로 보이는 출금이면 구독 이름을 달고, 카테고리가 비어 있으면 구독의 카테고리를 추천
+            if d.isWithdrawal, !d.isDuplicate,
+               let sub = subs.first(where: { $0.matches(memo: d.memo, amount: d.amount, date: d.date) }) {
+                d.subscriptionName = sub.name
+                if d.category == nil, let c = sub.categoryName {
+                    d.category = c
+                    d.categoryStatus = "suggested"
+                }
+            }
 
             // 규칙에 없는 출금 건은 온디바이스 AI가 추천 (확정 아님)
             if d.category == nil, d.isWithdrawal, !d.isDuplicate {

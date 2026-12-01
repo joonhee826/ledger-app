@@ -3,7 +3,7 @@ import SwiftData
 import PhotosUI
 
 /// 어떤 코드 버전이 폰에 깔려 있는지 눈으로 확인하기 위한 표시 (기능을 바꿀 때마다 같이 바꿈)
-private let codeTag = "ui-v3"
+private let codeTag = "alerts-v4"
 
 struct ImportView: View {
     @Environment(\.modelContext) private var ctx

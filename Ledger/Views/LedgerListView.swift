@@ -300,6 +300,9 @@ struct LedgerRow: View {
                     if entry.categoryStatus == "suggested" {
                         Text("· AI 추천").foregroundStyle(Theme.accent)
                     }
+                    if let n = entry.subscriptionName {
+                        Text("· 구독 \(n)").foregroundStyle(Theme.accent)
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
