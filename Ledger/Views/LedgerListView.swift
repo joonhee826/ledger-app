@@ -10,6 +10,7 @@ struct DayGroup: Identifiable {
     let day: Date
     let items: [LedgerEntry]
     var id: Date { day }
+    var outTotal: Int { items.filter { $0.isWithdrawal }.reduce(0) { $0 + $1.amount } }
 }
 
 struct LedgerListView: View {
@@ -117,7 +118,7 @@ struct LedgerListView: View {
                 }
 
                 ForEach(groups) { group in
-                    Section(group.day.formatted(.dateTime.month().day().weekday())) {
+                    Section {
                         ForEach(group.items) { e in
                             LedgerRow(entry: e, category: item(named: e.category))
                                 .contentShape(Rectangle())
@@ -138,6 +139,14 @@ struct LedgerListView: View {
                                         .tint(.green)
                                     }
                                 }
+                        }
+                    } header: {
+                        HStack {
+                            Text(group.day.formatted(.dateTime.month().day().weekday()))
+                            Spacer()
+                            if group.outTotal > 0 {
+                                Text("−\(group.outTotal.formatted())원").monospacedDigit()
+                            }
                         }
                     }
                 }
@@ -281,17 +290,15 @@ struct LedgerRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: category?.symbol ?? "questionmark")
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(Color(hex: category?.colorHex ?? "8E98A8"),
-                            in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
+            CategoryBadge(symbol: category?.symbol ?? "questionmark",
+                          colorHex: category?.colorHex ?? "8E98A8")
+            VStack(alignment: .leading, spacing: 3) {
                 Text(entry.memo.isEmpty ? "(적요 없음)" : entry.memo)
+                    .lineLimit(1)
                 HStack(spacing: 4) {
-                    Text(entry.category ?? "분류 필요")
+                    Text("\(entry.category ?? "분류 필요") · \(entry.date.formatted(date: .omitted, time: .shortened))")
                     if entry.categoryStatus == "suggested" {
-                        Text("· AI 추천").foregroundStyle(.blue)
+                        Text("· AI 추천").foregroundStyle(Theme.accent)
                     }
                 }
                 .font(.caption)
@@ -302,9 +309,11 @@ struct LedgerRow: View {
                         .foregroundStyle(.orange)
                 }
             }
-            Spacer()
+            Spacer(minLength: 8)
             Text("\(entry.isWithdrawal ? "−" : "+")\(entry.amount.formatted())원")
-                .foregroundStyle(entry.isWithdrawal ? Color.primary : Color.blue)
+                .moneyStyle()
+                .foregroundStyle(entry.isWithdrawal ? Color.primary : Theme.income)
         }
+        .padding(.vertical, 2)
     }
 }

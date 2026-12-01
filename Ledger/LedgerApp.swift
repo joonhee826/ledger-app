@@ -28,5 +28,7 @@ struct ContentView: View {
             StatsView().tabItem { Label("통계", systemImage: "chart.pie") }
             ImportView().tabItem { Label("가져오기", systemImage: "square.and.arrow.down") }
         }
+        .tint(Theme.accent)
+        .fontDesign(.rounded)
     }
 }

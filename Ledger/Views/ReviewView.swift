@@ -6,14 +6,31 @@ struct ReviewView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
     @State private var batches: [DraftBatch]
+    @State private var bulkDate = Date()
 
     init(batches: [DraftBatch]) {
         _batches = State(initialValue: batches)
     }
 
+    /// 날짜 줄을 못 읽어서 오늘 날짜로 넣어둔 거래 수
+    private var guessedCount: Int {
+        batches.flatMap(\.entries).filter { $0.dateGuessed && !$0.isDuplicate }.count
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                if guessedCount > 0 {
+                    Section {
+                        DatePicker("날짜", selection: $bulkDate, displayedComponents: .date)
+                        Button("날짜를 못 읽은 \(guessedCount)건에 이 날짜 적용", action: applyBulkDate)
+                    } header: {
+                        Text("날짜 확인")
+                    } footer: {
+                        Text("스크린샷 위쪽이 잘려서 날짜 줄이 안 보인 거래는 오늘 날짜로 들어가 있어. 여기서 한 번에 바꿀 수 있어.")
+                    }
+                }
+
                 ForEach($batches) { $batch in
                     Section {
                         if batch.entries.isEmpty {
@@ -34,6 +51,7 @@ struct ReviewView: View {
                                 .resizable()
                                 .scaledToFit()
                                 .frame(maxHeight: 180)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             Text("인식된 거래 \(batch.entries.count)건 (스크린샷이랑 건수 비교해봐)")
                         }
                         .textCase(nil)
@@ -45,6 +63,24 @@ struct ReviewView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("저장", action: save) }
+            }
+        }
+    }
+
+    /// 날짜를 못 읽은 거래에 고른 날짜를 한 번에 적용 (시:분은 그대로)
+    private func applyBulkDate() {
+        let cal = Calendar.current
+        let day = cal.dateComponents([.year, .month, .day], from: bulkDate)
+        for i in batches.indices {
+            for j in batches[i].entries.indices where batches[i].entries[j].dateGuessed {
+                let t = cal.dateComponents([.hour, .minute], from: batches[i].entries[j].date)
+                var c = day
+                c.hour = t.hour
+                c.minute = t.minute
+                if let nd = cal.date(from: c) {
+                    batches[i].entries[j].date = nd
+                    batches[i].entries[j].dateGuessed = false
+                }
             }
         }
     }
@@ -112,6 +148,11 @@ struct DraftRow: View {
                 if entry.isDuplicate {
                     Label("이미 저장했거나 삭제한 거래", systemImage: "checkmark.circle").font(.caption)
                 }
+                if entry.dateGuessed {
+                    Label("날짜 줄을 못 읽어서 오늘로 넣었어. 확인!", systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
                 if entry.needsReview {
                     Label("잔액이 안 맞아. 숫자 확인!", systemImage: "exclamationmark.triangle")
                         .font(.caption)
@@ -127,6 +168,9 @@ struct DraftRow: View {
         .onChange(of: entry.category) {
             entry.categoryStatus = "confirmed"      // 직접 고르면 확정
             entry.fromRule = false
+        }
+        .onChange(of: entry.date) {
+            entry.dateGuessed = false               // 날짜를 직접 만지면 확인한 걸로 침
         }
     }
 

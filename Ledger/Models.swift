@@ -48,6 +48,8 @@ final class DeletedKey {
 /// 거래를 지우면서 "지웠다"는 기록도 남김
 func deleteEntry(_ e: LedgerEntry, ctx: ModelContext) {
     ctx.insert(DeletedKey(key: e.dedupeKey))
+    ctx.insert(DeletedKey(key: contentKey(date: e.date, amount: e.originalAmount ?? e.amount,
+                                          balance: e.balance)))
     ctx.delete(e)
     try? ctx.save()
 }

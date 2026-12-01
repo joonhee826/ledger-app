@@ -22,10 +22,7 @@ struct CategoryPicker: View {
                     dismiss()
                 } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: c.symbol)
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 36)
-                            .background(Color(hex: c.colorHex), in: RoundedRectangle(cornerRadius: 10))
+                        CategoryBadge(symbol: c.symbol, colorHex: c.colorHex, size: 36)
                         Text(c.name).foregroundStyle(.primary)
                         Spacer()
                         if selection == c.name { Image(systemName: "checkmark") }

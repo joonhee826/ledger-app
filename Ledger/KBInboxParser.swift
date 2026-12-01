@@ -9,6 +9,7 @@ struct InboxTx {
     let balance: Int
     let date: Date
     let accountLast4: String?
+    let dateGuessed: Bool          // 날짜 줄을 못 읽어서 추정한 날짜인지
 }
 
 /// 국민은행 앱 알림함 화면(OCR로 줄 단위로 묶인 텍스트)을 거래로 바꿈.
@@ -31,21 +32,28 @@ struct KBInboxParser {
         var last4: String?
     }
 
-    func parse(rows: [String], captureDate: Date = .now) -> [InboxTx] {
+    /// fallbackDate: 날짜 줄이 나오기 전의 거래에 쓸 날짜 (사용자가 직접 지정)
+    /// overrideDate: 스크린샷의 날짜 줄과 상관없이 모든 거래에 쓸 날짜
+    func parse(rows: [String], captureDate: Date = .now,
+               fallbackDate: Date? = nil, overrideDate: Date? = nil) -> [InboxTx] {
         let cal = Calendar.current
-        var day = captureDate
+        var day = overrideDate ?? fallbackDate ?? captureDate
+        var knownDay = (overrideDate != nil) || (fallbackDate != nil)
         var cur: Pending?
         var out: [InboxTx] = []
 
         for row in rows {
             // 날짜 헤더: 연도는 캡처 시점 기준, 미래가 되면 작년으로
             if let h = row.firstMatch(of: dateHeader), let m = Int(h.m), let d = Int(h.d) {
-                var c = cal.dateComponents([.year], from: captureDate)
-                c.month = m
-                c.day = d
-                var dt = cal.date(from: c) ?? captureDate
-                if dt > captureDate { dt = cal.date(byAdding: .year, value: -1, to: dt) ?? dt }
-                day = dt
+                if overrideDate == nil {
+                    var c = cal.dateComponents([.year], from: captureDate)
+                    c.month = m
+                    c.day = d
+                    var dt = cal.date(from: c) ?? captureDate
+                    if dt > captureDate { dt = cal.date(byAdding: .year, value: -1, to: dt) ?? dt }
+                    day = dt
+                    knownDay = true
+                }
                 cur = nil
                 continue
             }
@@ -73,7 +81,8 @@ struct KBInboxParser {
                                     second: 0, of: day) ?? day
                 out.append(InboxTx(kind: p.kind, amount: p.amount, memo: p.memo ?? "",
                                    balance: Int(b.b.replacingOccurrences(of: ",", with: "")) ?? 0,
-                                   date: when, accountLast4: p.last4))
+                                   date: when, accountLast4: p.last4,
+                                   dateGuessed: !knownDay))
                 cur = nil
             } else if let a = row.firstMatch(of: account) {
                 p.last4 = String(a.last)
